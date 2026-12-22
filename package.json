@@ -1,0 +1,30 @@
+{
+  "name": "myinvestor-cli",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "mi": "src/cli.ts",
+    "myinvestor": "src/cli.ts"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node src/cli.ts",
+    "demo": "node scripts/demo.ts",
+    "test": "node --test",
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "@napi-rs/keyring": "2.1.3",
+    "ink": "8.0.0",
+    "playwright-core": "1.66.1",
+    "react": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "typescript": "7.1.2"
+  }
+}

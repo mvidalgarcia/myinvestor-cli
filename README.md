@@ -1,0 +1,112 @@
+# myinvestor-cli
+
+See how the P&L of your [MyInvestor](https://myinvestor.es) funds evolves over time, from your terminal.
+
+![Demo of the interactive app](docs/demo.gif)
+
+<sub>The funds in the demo are real; every amount is invented.</sub>
+
+- **P&L chart**: in € or %, for all your funds or a single one, from one month to the full history.
+- **Monthly P&L**: how much each month added or took away.
+- **Funds**: current position, one-year trend and how much each fund contributes.
+
+It is **read-only**: it cannot buy, sell, transfer or cancel anything.
+
+> Unofficial personal project, not affiliated with or endorsed by MyInvestor. It uses the private API of
+> their web app, which can change or stop working at any time. Use it at your own risk, only with your own
+> account, and check their terms first. Nothing it shows is financial or tax advice.
+
+## Requirements
+
+- macOS. It is the only system it has been used on.
+- [Node.js](https://nodejs.org) 24 or later
+- Google Chrome, for the login
+
+## Install
+
+From a clone of this repository:
+
+```bash
+npm install
+npm link
+```
+
+`npm link` adds the `mi` and `myinvestor` commands to your terminal. To skip it, use `npm start` instead of `mi`.
+
+To look around without an account, run the demo. It uses invented data and does not connect to anything:
+
+```bash
+npm run demo
+```
+
+## Usage
+
+```bash
+mi
+```
+
+The first time, press `l` to log in. A Chrome window opens on the MyInvestor site: enter your credentials and
+the SMS code there. The window closes by itself once the session is ready.
+
+| Where | Keys |
+| --- | --- |
+| Everywhere | `r` reload · `l` log in · `esc` menu · `q` quit |
+| Menu | `↑` `↓` move · `enter` open |
+| P&L chart | `←` `→` move along the curve · `↑` `↓` change fund · `1`–`6` period · `u` switch € / % |
+| Monthly P&L | `↑` `↓` change fund · `←` `→` older or newer months |
+| Funds | `↑` `↓` move · `enter` open the chart of that fund |
+
+A window at least 126 columns wide shows the whole funds table.
+
+## How authentication works
+
+1. **You log in, not the app.** It opens Chrome with a temporary profile, separate from yours, and you type your
+   credentials on the real MyInvestor site.
+2. **It captures the session.** It reads the headers of the requests the site sends to `api.myinvestor.es`, never
+   their body, so it does not see your password or SMS code. It then takes the access and refresh tokens the
+   site stored, checks that they work, and closes the browser.
+3. **It saves the tokens in the system keychain.** They are never written to a file.
+4. **It renews the session when needed.** The access token lasts about 15 minutes. When it runs out, the app
+   exchanges the refresh token for new ones as it loads data.
+
+**You will log in often.** The refresh token lasts about 30 minutes, and nothing renews it in the background. After
+that, you need the browser and SMS again. The menu shows when the session ends.
+
+## Security
+
+- Requests go only to `https://api.myinvestor.es`: `GET` to a fixed list of paths, plus the `POST` that renews the
+  session. Redirects are rejected.
+- Unexpected errors are shown without their details, because they could quote a token.
+- The app refuses to start if TLS verification is disabled.
+- Your balances are not saved to disk, and the app leaves none in the terminal scrollback.
+- Dependencies are pinned to exact versions and cannot run scripts when installed.
+
+**Known limitation:** macOS grants access to the keychain entry to the `node` program, not to this app. Any other
+Node script you run on the same Mac could read the tokens while they are valid. To delete them:
+
+```bash
+security delete-generic-password -s myinvestor-cli -a session
+```
+
+This removes them from your Mac but does not close the session on MyInvestor's side.
+
+## Reading the figures
+
+- **P&L** is market value minus the amount invested, as MyInvestor reports them. **P&L %** divides it by the amount
+  invested, so it also drops when you add money. It is not the return of the funds.
+- **Detail**: MyInvestor gives daily data for roughly the last year and weekly data before that.
+- **Funds you no longer hold** may be missing from the history, because the API may not return them.
+- **Transfers between funds** can move P&L from one fund to another in the month they happen.
+- **Skipped points**: some early valuations are impossible, such as a unit price multiplying within weeks. They are
+  left out, and the chart says how many.
+
+## Development
+
+```bash
+npm test
+npm run typecheck
+```
+
+There is no build step: Node runs the TypeScript files directly. See [AGENTS.md](AGENTS.md) for the structure and
+the rules to follow. The recording is also available as an [asciinema](https://asciinema.org) file:
+`asciinema play docs/demo.cast`.
