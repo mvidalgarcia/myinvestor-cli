@@ -9,6 +9,8 @@ export interface Fund {
   invested: number;
   marketValue: number;
   profit: number;
+  /** What the P&L % is measured against, when it is not the amount invested. */
+  capital?: number;
 }
 
 export type Json = any;
@@ -52,16 +54,17 @@ export function amount(item: Json, field: string): number {
 
 export const byValue = (funds: Fund[]) => [...funds].sort((a, b) => b.marketValue - a.marketValue);
 
-/** One header line, one line per fund (largest first) and a total. */
-export function formatFunds(funds: Fund[]): string {
+/** One header line, one line per fund (largest first) and a total. A period gives its own capital for the total. */
+export function formatFunds(funds: Fund[], period?: { capital?: number }): string {
   if (!funds.length) return 'No funds found.';
   const sum = (key: 'invested' | 'marketValue' | 'profit') => funds.reduce((t, f) => t + f[key], 0);
   const total = { name: 'TOTAL', isin: '', invested: sum('invested'), marketValue: sum('marketValue'), profit: sum('profit') };
-  const rows = byValue(funds).concat(total);
+  const rows = byValue(funds).concat({ ...total, capital: period?.capital });
+  const base = (f: Fund) => (period ? (f.capital ?? 0) : f.invested);
   return table(
     [
       ['Fund', 'ISIN', 'Invested', 'Value', 'P&L', 'P&L %'],
-      ...rows.map((f) => [f.name.slice(0, 40), f.isin, eur(f.invested), eur(f.marketValue), eur(f.profit), pct(f.profit, f.invested)]),
+      ...rows.map((f) => [f.name.slice(0, 40), f.isin, eur(f.invested), eur(f.marketValue), eur(f.profit), pct(f.profit, base(f))]),
     ],
     2,
   );

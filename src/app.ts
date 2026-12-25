@@ -2,8 +2,19 @@ import { Box, render, Text, useApp, useInput, useWindowSize } from 'ink';
 import { createElement as h, useCallback, useEffect, useState, type ReactNode } from 'react';
 import { drawBars, drawChart, moveCursor, sparkline, type Tone } from './chart.ts';
 import { byValue, formatFunds, type Fund } from './funds.ts';
-import { monthlyChanges, profit, profitRate, skippedNote, type Point, type Portfolio } from './history.ts';
+import {
+  monthlyChanges,
+  periodReturn,
+  periodsOf,
+  pointsIn,
+  profit,
+  profitRate,
+  skippedNote,
+  type Point,
+  type Portfolio,
+} from './history.ts';
 import { describeError, SessionError } from './safety.ts';
+import { formatSale, hypotheticalSale } from './sale.ts';
 import { eur, pct } from './table.ts';
 
 export interface Actions {
@@ -13,7 +24,12 @@ export interface Actions {
   sessionEnd(): number | undefined;
 }
 
-type Screen = { name: 'menu' } | { name: 'funds' } | { name: 'months' } | { name: 'chart'; isin?: string };
+type Screen =
+  | { name: 'menu' }
+  | { name: 'funds' }
+  | { name: 'months' }
+  | { name: 'sale' }
+  | { name: 'chart'; isin?: string };
 type State =
   | { status: 'busy'; message: string }
   | { status: 'failed'; message: string; needsLogin: boolean }
@@ -96,6 +112,8 @@ export function App({ load, login, sessionEnd }: Actions) {
     body = h(Funds, { portfolio: state.portfolio, open: setScreen });
   } else if (screen.name === 'months') {
     body = h(Months, { portfolio: state.portfolio });
+  } else if (screen.name === 'sale') {
+    body = h(SaleView, { portfolio: state.portfolio });
   } else {
     body = h(ChartView, { portfolio: state.portfolio, initial: screen.isin });
   }
@@ -118,10 +136,12 @@ function Profit({ point }: { point: Point }) {
 }
 
 function useSelection(count: number, onEnter: (index: number) => void): number {
-  const [index, setIndex] = useState(0);
+  const [stored, setIndex] = useState(0);
+  // The list can get shorter.
+  const index = Math.min(stored, count - 1);
   useInput((_, key) => {
-    if (key.upArrow) setIndex((i) => (i + count - 1) % count);
-    if (key.downArrow) setIndex((i) => (i + 1) % count);
+    if (key.upArrow) setIndex((index + count - 1) % count);
+    if (key.downArrow) setIndex((index + 1) % count);
     if (key.return) onEnter(index);
   });
   return index;
@@ -138,6 +158,7 @@ function Menu(props: {
     { label: 'P&L chart', run: () => props.open({ name: 'chart' }) },
     { label: 'Monthly P&L', run: () => props.open({ name: 'months' }) },
     { label: 'Funds', run: () => props.open({ name: 'funds' }) },
+    { label: 'If you sold today', run: () => props.open({ name: 'sale' }) },
     { label: 'Log in again', run: props.login },
     { label: 'Quit', run: props.quit },
   ];
@@ -162,20 +183,49 @@ function Menu(props: {
 }
 
 function Funds({ portfolio, open }: { portfolio: Portfolio; open: (s: Screen) => void }) {
-  const funds = byValue(portfolio.funds);
+  const [monthly, setMonthly] = useState(false);
+  // Empty for the P&L since the beginning.
+  const [period, setPeriod] = useState('');
+  const history = portfolio.series.flatMap((s) => s.points);
+  const periods = [...periodsOf(history, monthly ? 7 : 4), ''];
+  const position = periods.indexOf(period);
+  const result = period ? periodReturn(portfolio.series, period) : undefined;
+  const funds = result?.funds ?? byValue(portfolio.funds);
+
+  useInput((input, key) => {
+    if (key.leftArrow) setPeriod(periods[Math.max(0, position - 1)]!);
+    if (key.rightArrow) setPeriod(periods[Math.min(periods.length - 1, position + 1)]!);
+    if (input === 'm') {
+      setMonthly(!monthly);
+      // From a year to its last month, and from a month to its year.
+      setPeriod(monthly ? period.slice(0, 4) : period && periodsOf(pointsIn(history, period), 7).at(-1)!);
+    }
+  });
+
   // The last line is the total, which opens the chart without a fund.
   const selected = useSelection(funds.length + 1, (i) => open({ name: 'chart', isin: funds[i]?.isin }));
-  const [header, ...lines] = formatFunds(portfolio.funds).split('\n');
+  const [header, ...lines] = formatFunds(funds, result).split('\n');
   // The trend goes first so that narrow terminals do not cut it off.
   const trend = (isin?: string) => {
-    const points = lastMonths(isin ? portfolio.series.find((s) => s.isin === isin)!.points : portfolio.total, 12);
+    const all = isin ? portfolio.series.find((s) => s.isin === isin)!.points : portfolio.total;
+    const points = period ? pointsIn(all, period) : lastMonths(all, 12);
     const samples = points.map((p) => ({ date: p.date, value: profit(p) }));
-    return h(Text, { color: points.length && profit(points.at(-1)!) < 0 ? 'red' : 'green' }, sparkline(samples, TREND_WIDTH));
+    const amount = result ? (isin ? funds.find((f) => f.isin === isin)!.profit : result.profit) : samples.at(-1)?.value;
+    return h(Text, { color: (amount ?? 0) < 0 ? 'red' : 'green' }, sparkline(samples, TREND_WIDTH));
   };
   return h(
     Box,
     { flexDirection: 'column' },
-    h(Text, { bold: true, wrap: 'truncate' }, `  ${'P&L, 1 year'.padEnd(TREND_WIDTH)}  ${header}`),
+    h(PeriodTabs, { periods, position }),
+    h(
+      Text,
+      { dimColor: true, wrap: 'truncate' },
+      result
+        ? `  P&L added in ${period}, and its % of the average money you had in. Invested and value at the end.`
+        : '  P&L since you started, and its % of the money invested.',
+    ),
+    h(Text, null, ' '),
+    h(Text, { bold: true, wrap: 'truncate' }, `  ${`P&L, ${period || '1 year'}`.padEnd(TREND_WIDTH)}  ${header}`),
     ...lines.map((line, i) =>
       h(
         Text,
@@ -186,7 +236,23 @@ function Funds({ portfolio, open }: { portfolio: Portfolio; open: (s: Screen) =>
       ),
     ),
     h(FundBars, { funds }),
-    h(Hints, { keys: '↑↓ move · enter chart · esc menu · q quit' }),
+    h(Hints, { keys: `←→ period · m ${monthly ? 'years' : 'months'} · ↑↓ move · enter chart · esc menu · q quit` }),
+  );
+}
+
+/** The periods around the selected one, as many as fit. */
+function PeriodTabs({ periods, position }: { periods: string[]; position: number }) {
+  const { columns } = useWindowSize();
+  const fit = Math.max(1, Math.floor((columns - 8) / 9));
+  const start = Math.max(0, Math.min(position - Math.floor(fit / 2), periods.length - fit));
+  return h(
+    Text,
+    { wrap: 'truncate' },
+    start ? '‹ ' : '  ',
+    ...periods.slice(start, start + fit).map((p, i) =>
+      h(Text, { key: p, inverse: start + i === position, dimColor: start + i !== position }, ` ${p || 'All'} `),
+    ),
+    start + fit < periods.length ? ' ›' : '',
   );
 }
 
@@ -295,6 +361,33 @@ function Months({ portfolio }: { portfolio: Portfolio }) {
       );
     }),
     h(Hints, { keys: `${maxSkipped ? '←→ older/newer · ' : ''}↑↓ fund · r reload · esc menu · q quit` }),
+  );
+}
+
+/** What selling everything today would leave. Only a calculation: the app cannot sell. */
+function SaleView({ portfolio }: { portfolio: Portfolio }) {
+  const sale = hypotheticalSale(portfolio, new Date().toISOString().slice(0, 10));
+  const { netPerMonth, since } = sale.total;
+  const [header, ...lines] = formatSale(sale).split('\n');
+  return h(
+    Box,
+    { flexDirection: 'column' },
+    h(
+      Text,
+      { wrap: 'truncate' },
+      'Net per month  ',
+      netPerMonth === undefined
+        ? h(Text, { dimColor: true }, 'needs at least a month of history')
+        : h(Text, { bold: true, color: netPerMonth < 0 ? 'red' : 'green' }, eur(netPerMonth)),
+      since && h(Text, { dimColor: true }, `  on average since ${since}`),
+    ),
+    h(Text, null, ' '),
+    h(Text, { bold: true, wrap: 'truncate' }, header),
+    ...lines.map((line, i) => h(Text, { key: i, wrap: 'truncate', bold: i === lines.length - 1 }, line)),
+    h(Text, null, ' '),
+    h(Text, { dimColor: true }, 'Estimate with the Spanish savings tax (19–30 %), as if this were your only savings income this year.'),
+    h(Text, { dimColor: true }, 'Each fund counts from its own first investment, so the monthly figures do not add up to the total.'),
+    h(Hints, { keys: 'r reload · esc menu · q quit' }),
   );
 }
 

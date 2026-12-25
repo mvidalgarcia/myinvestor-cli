@@ -15,6 +15,8 @@ export interface Series {
   name: string;
   /** Sorted by date; for funds still held, the last point is the current position. */
   points: Point[];
+  /** Day of the first investment, also when its valuation was left out of `points`. */
+  since?: string;
 }
 
 export interface Portfolio {
@@ -34,6 +36,7 @@ export async function fetchPortfolio(store: SessionStore): Promise<Portfolio> {
   const today = new Date().toISOString().slice(0, 10);
   const funds: Fund[] = [];
   const parts = new Map<string, Point[][]>();
+  const starts = new Map<string, string>();
   let discarded = 0;
   let discardedUntil: string | undefined;
 
@@ -44,6 +47,8 @@ export async function fetchPortfolio(store: SessionStore): Promise<Portfolio> {
       if (isBroker(account, isin)) continue;
       const parsed = parseSeries(raw);
       parts.set(isin, [...(parts.get(isin) ?? []), parsed.points]);
+      const known = starts.get(isin);
+      if (parsed.since && (!known || parsed.since < known)) starts.set(isin, parsed.since);
       discarded += parsed.discarded;
       if (parsed.discardedUntil && parsed.discardedUntil > (discardedUntil ?? '')) discardedUntil = parsed.discardedUntil;
     }
@@ -68,7 +73,12 @@ export async function fetchPortfolio(store: SessionStore): Promise<Portfolio> {
     total: withToday(sumSeries([...parts.values()].flat()), funds),
     series: [...isins].map((isin) => {
       const held = funds.filter((f) => f.isin === isin);
-      return { isin, name: held[0]?.name ?? isin, points: withToday(sumSeries(parts.get(isin) ?? []), held) };
+      return {
+        isin,
+        name: held[0]?.name ?? isin,
+        points: withToday(sumSeries(parts.get(isin) ?? []), held),
+        since: starts.get(isin),
+      };
     }),
     discarded,
     discardedUntil,
@@ -99,6 +109,7 @@ export function parseSeries(raw: Json[]) {
   }
   return {
     points: all.slice(start).map((p) => p.point),
+    since: all[0]?.point.date,
     discarded: start,
     discardedUntil: all[start - 1]?.point.date,
   };
@@ -136,3 +147,58 @@ export function monthlyChanges(points: Point[]): { month: string; change: number
   const months = monthEnds(points);
   return months.slice(1).map((p, i) => ({ month: p.date.slice(0, 7), change: profit(p) - profit(months[i]!) }));
 }
+
+export interface PeriodReturn {
+  /** Funds with data in the period. Invested and value are those at its end; `profit` is what the period added. */
+  funds: Fund[];
+  profit: number;
+  /** Average money held during the period; undefined if it lasts less than a day. */
+  capital?: number;
+}
+
+/**
+ * P&L added during a year (YYYY) or month (YYYY-MM), measured from the last point before it.
+ * It adds up the funds instead of using the total, where a fund that is no longer held takes its past P&L away.
+ */
+export function periodReturn(series: Series[], period: string): PeriodReturn {
+  const parts = series.flatMap(({ isin, name, points }) => {
+    const inside = pointsIn(points, period);
+    const last = inside.at(-1);
+    if (!last) return [];
+    const before = points.findLast((p) => p.date < period);
+    // Money counts for the days it was in: what was there at the start, plus or minus what moved later.
+    let previous = before ?? inside[0]!;
+    let held = before?.marketValue ?? previous.invested;
+    let moneyDays = 0;
+    for (const point of inside) {
+      moneyDays += held * daysBetween(previous.date, point.date);
+      held += point.invested - previous.invested;
+      previous = point;
+    }
+    const from = (before ?? inside[0]!).date;
+    const fund: Fund = {
+      isin,
+      name,
+      invested: last.invested,
+      marketValue: last.marketValue,
+      profit: profit(last) - (before ? profit(before) : 0),
+      capital: average(moneyDays, from, last.date),
+    };
+    return [{ fund, moneyDays, from, to: last.date }];
+  });
+  const from = parts.map((p) => p.from).sort()[0] ?? '';
+  const to = parts.map((p) => p.to).sort().at(-1) ?? '';
+  return {
+    funds: byValue(parts.map((p) => p.fund)),
+    profit: parts.reduce((t, p) => t + p.fund.profit, 0),
+    capital: average(parts.reduce((t, p) => t + p.moneyDays, 0), from, to),
+  };
+}
+
+const daysBetween = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / 86_400_000;
+const average = (moneyDays: number, from: string, to: string) => (from < to ? moneyDays / daysBetween(from, to) : undefined);
+
+export const pointsIn = (points: Point[], period: string) => points.filter((p) => p.date.startsWith(period));
+
+/** Every year (4 characters) or month (7) with data, oldest first. */
+export const periodsOf = (points: Point[], length: 4 | 7) => [...new Set(points.map((p) => p.date.slice(0, length)))].sort();

@@ -8,7 +8,9 @@ See how the P&L of your [MyInvestor](https://myinvestor.es) funds evolves over t
 
 - **P&L chart**: in € or %, for all your funds or a single one, from one month to the full history.
 - **Monthly P&L**: how much each month added or took away.
-- **Funds**: current position, one-year trend and how much each fund contributes.
+- **Funds**: position, P&L and trend of each fund, since the beginning or in a given year or month.
+- **If you sold today**: what would be left after tax, and its average per month since you started. It only does the
+  maths: the app cannot sell.
 
 It is **read-only**: it cannot buy, sell, transfer or cancel anything.
 
@@ -54,7 +56,7 @@ the SMS code there. The window closes by itself once the session is ready.
 | Menu | `↑` `↓` move · `enter` open |
 | P&L chart | `←` `→` move along the curve · `↑` `↓` change fund · `1`–`6` period · `u` switch € / % |
 | Monthly P&L | `↑` `↓` change fund · `←` `→` older or newer months |
-| Funds | `↑` `↓` move · `enter` open the chart of that fund |
+| Funds | `←` `→` earlier or later period · `m` switch years / months · `↑` `↓` move · `enter` open the chart of that fund |
 
 A window at least 126 columns wide shows the whole funds table.
 
@@ -94,6 +96,13 @@ This removes them from your Mac but does not close the session on MyInvestor's s
 
 - **P&L** is market value minus the amount invested, as MyInvestor reports them. **P&L %** divides it by the amount
   invested, so it also drops when you add money. It is not the return of the funds.
+- **P&L of a year or month** (in Funds) is what the P&L grew during it; adding money does not count as a gain. Its %
+  divides it by the average money you had in, counting each contribution only for the days it was there. The amounts of
+  all the years add up to the total, but the percentages do not.
+- **If you sold today** estimates the Spanish savings tax (19–30 %) on the P&L of all your funds together, and splits it
+  among them. It ignores your other savings income and the scales of the Basque Country and Navarre. The average per
+  month describes the past; it is not an income.
+- **Sales** take the P&L of what you sold out of the figures, so that period can look worse than it was.
 - **Detail**: MyInvestor gives daily data for roughly the last year and weekly data before that.
 - **Funds you no longer hold** may be missing from the history, because the API may not return them.
 - **Transfers between funds** can move P&L from one fund to another in the month they happen.
