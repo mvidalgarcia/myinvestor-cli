@@ -31,7 +31,9 @@ Read-only terminal app that shows the P&L of the user's MyInvestor funds. See [R
 | `npm run demo` | The app with invented data; use it to check interface changes |
 | `npm start` | The real app; needs a login by the user |
 
-CI runs the type check and the tests on Linux, so tests must not import `src/session.ts` or need a browser.
+CI runs the type check and the tests on Linux and macOS. Tests must not import `src/session.ts` or need a browser; the
+keychain library is checked apart, only on macOS, with `scripts/check-keychain.ts`. `test/app.test.ts` opens every screen in
+a simulated terminal: extend it when you add a screen or a key.
 
 ## Structure
 
@@ -48,6 +50,8 @@ CI runs the type check and the tests on Linux, so tests must not import `src/ses
 | `src/session.ts` | Keychain storage |
 | `src/safety.ts` | Safe errors and environment hardening |
 | `scripts/demo.ts` | Demo with invented data |
+| `scripts/demo-data.ts` | The invented portfolio, shared by the demo and the screen tests |
+| `scripts/check-keychain.ts` | Saves, reads and deletes an invented value in the keychain |
 | `scripts/record_demo.py` | Records the demo into `docs/`; its header says how to run it |
 
 ## Things that are easy to break

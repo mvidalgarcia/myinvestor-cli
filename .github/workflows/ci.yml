@@ -10,7 +10,11 @@ permissions:
 
 jobs:
   check:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
       # Actions are pinned by commit: a moved tag cannot change what runs here.
@@ -24,3 +28,6 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+      # The app is used on macOS, and the keychain library has a different binary for each system.
+      - run: node scripts/check-keychain.ts
+        if: runner.os == 'macOS'
