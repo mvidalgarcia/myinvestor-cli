@@ -119,3 +119,7 @@ npm run typecheck
 There is no build step: Node runs the TypeScript files directly. See [AGENTS.md](AGENTS.md) for the structure and
 the rules to follow. The recording is also available as an [asciinema](https://asciinema.org) file:
 `asciinema play docs/demo.cast`.
+
+## License
+
+[MIT](LICENSE)
