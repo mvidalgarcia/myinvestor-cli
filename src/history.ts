@@ -130,22 +130,11 @@ export function sumSeries(series: Point[][]): Point[] {
   });
 }
 
-/** Last point of each month. */
-export function monthEnds(points: Point[]): Point[] {
-  return [...new Map(points.map((p) => [p.date.slice(0, 7), p])).values()];
-}
-
 export const profit = (p: Point) => p.marketValue - p.invested;
 export const profitRate = (p: Point) => (p.invested ? profit(p) / p.invested : 0);
 
 export function skippedNote({ discarded, discardedUntil }: Pick<Portfolio, 'discarded' | 'discardedUntil'>): string {
   return discarded ? `Skipped ${discarded} early points with impossible valuations (up to ${discardedUntil}).` : '';
-}
-
-/** P&L change of each month against the previous one; the first month has nothing to compare with. */
-export function monthlyChanges(points: Point[]): { month: string; change: number }[] {
-  const months = monthEnds(points);
-  return months.slice(1).map((p, i) => ({ month: p.date.slice(0, 7), change: profit(p) - profit(months[i]!) }));
 }
 
 export interface PeriodReturn {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { monthEnds, monthlyChanges, parseSeries, periodReturn, periodsOf, sumSeries } from '../src/history.ts';
+import { parseSeries, periodReturn, periodsOf, sumSeries } from '../src/history.ts';
 
 const raw = (date: string, marketValue: number, totalShares = 10) => ({
   date: `${date}T00:00:00Z`, marketValue, totalShares, investmentAddedValue: 100,
@@ -23,15 +23,11 @@ test('sums funds: fills gaps, and stops counting a fund once its series ends', (
   ]);
 });
 
-test('keeps the last point of each month', () => {
-  const months = monthEnds([p('2024-01-01', 100, 90), p('2024-01-31', 100, 130), p('2024-02-05', 1000, 1050)]);
-  assert.deepEqual(months.map((m) => m.date), ['2024-01-31', '2024-02-05']);
-});
-
-test('monthly change compares P&L between month ends, ignoring contributions', () => {
-  const points = [p('2024-01-31', 100, 110), p('2024-02-10', 100, 500), p('2024-02-29', 1100, 1105), p('2024-03-05', 1100, 1125)];
-  assert.deepEqual(monthlyChanges(points), [{ month: '2024-02', change: -5 }, { month: '2024-03', change: 20 }]);
-  assert.deepEqual(monthlyChanges([p('2024-01-31', 100, 110)]), []);
+test('months compare the P&L between month ends, ignoring contributions', () => {
+  const a = fund('A', p('2024-01-31', 100, 110), p('2024-02-10', 100, 500), p('2024-02-29', 1100, 1105), p('2024-03-05', 1100, 1125));
+  const months = periodsOf(a.points, 7);
+  assert.deepEqual(months, ['2024-01', '2024-02', '2024-03']);
+  assert.deepEqual(months.map((m) => periodReturn([a], m).profit), [10, -5, 20]);
 });
 
 const fund = (isin: string, ...points: ReturnType<typeof p>[]) => ({ isin, name: isin, points });

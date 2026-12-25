@@ -3,7 +3,6 @@ import { createElement as h, useCallback, useEffect, useState, type ReactNode } 
 import { drawBars, drawChart, moveCursor, sparkline, type Tone } from './chart.ts';
 import { byValue, formatFunds, type Fund } from './funds.ts';
 import {
-  monthlyChanges,
   periodReturn,
   periodsOf,
   pointsIn,
@@ -27,7 +26,7 @@ export interface Actions {
 type Screen =
   | { name: 'menu' }
   | { name: 'funds' }
-  | { name: 'months' }
+  | { name: 'periods' }
   | { name: 'sale' }
   | { name: 'chart'; isin?: string };
 type State =
@@ -110,8 +109,8 @@ export function App({ load, login, sessionEnd }: Actions) {
     });
   } else if (screen.name === 'funds') {
     body = h(Funds, { portfolio: state.portfolio, open: setScreen });
-  } else if (screen.name === 'months') {
-    body = h(Months, { portfolio: state.portfolio });
+  } else if (screen.name === 'periods') {
+    body = h(Periods, { portfolio: state.portfolio });
   } else if (screen.name === 'sale') {
     body = h(SaleView, { portfolio: state.portfolio });
   } else {
@@ -156,7 +155,7 @@ function Menu(props: {
 }) {
   const items = [
     { label: 'P&L chart', run: () => props.open({ name: 'chart' }) },
-    { label: 'Monthly P&L', run: () => props.open({ name: 'months' }) },
+    { label: 'P&L by period', run: () => props.open({ name: 'periods' }) },
     { label: 'Funds', run: () => props.open({ name: 'funds' }) },
     { label: 'If you sold today', run: () => props.open({ name: 'sale' }) },
     { label: 'Log in again', run: props.login },
@@ -310,57 +309,76 @@ const seriesOptions = (portfolio: Portfolio) => [
   ...portfolio.series,
 ];
 
-function Months({ portfolio }: { portfolio: Portfolio }) {
+/** One bar per month or year, with the same figures as Funds. */
+function Periods({ portfolio }: { portfolio: Portfolio }) {
   const options = seriesOptions(portfolio);
   const { columns, rows } = useWindowSize();
   const [selected, setSelected] = useState(0);
   const [skipped, setSkipped] = useState(0);
+  const [yearly, setYearly] = useState(false);
+  const [percent, setPercent] = useState(false);
 
   const option = options[selected]!;
-  const all = monthlyChanges(option.points);
+  const series = option.isin ? portfolio.series.filter((s) => s.isin === option.isin) : portfolio.series;
+  const all = periodsOf(series.flatMap((s) => s.points), yearly ? 4 : 7).map((period) => {
+    const { profit, capital } = periodReturn(series, period);
+    return {
+      period,
+      value: percent ? (capital ? profit / capital : 0) : profit,
+      label: percent ? pct(profit, capital ?? 0) : eur(profit),
+    };
+  });
   const visible = Math.max(3, rows - 9);
   const maxSkipped = Math.max(0, all.length - visible);
   const end = all.length - Math.min(skipped, maxSkipped);
-  const months = all.slice(Math.max(0, end - visible), end);
+  const first = Math.max(0, end - visible);
+  const shown = all.slice(first, end);
 
-  useInput((_, key) => {
+  useInput((input, key) => {
     const select = (step: number) => {
       setSelected((i) => (i + step + options.length) % options.length);
       setSkipped(0);
     };
     if (key.upArrow) select(-1);
     if (key.downArrow) select(1);
+    if (input === 'm') {
+      setYearly((y) => !y);
+      setSkipped(0);
+    }
+    if (input === 'u') setPercent((p) => !p);
     if (key.leftArrow) setSkipped((n) => Math.min(maxSkipped, n + 1));
     if (key.rightArrow) setSkipped((n) => Math.max(0, Math.min(maxSkipped, n) - 1));
   });
 
-  const amounts = all.map((m) => eur(m.change));
-  const amountWidth = Math.max(0, ...amounts.map((a) => a.length));
-  // Scaled over every month, so bars keep their size while scrolling.
-  const bars = drawBars(all.map((m) => m.change), Math.max(10, columns - amountWidth - 14));
-  const up = all.filter((m) => m.change > 0).length;
+  const labelWidth = Math.max(0, ...all.map((p) => p.label.length));
+  // Scaled over every period, so bars keep their size while scrolling.
+  const bars = drawBars(all.map((p) => p.value), Math.max(10, columns - labelWidth - 14));
+  const unit = yearly ? 'year' : 'month';
+  const up = all.filter((p) => p.value > 0).length;
   return h(
     Box,
     { flexDirection: 'column' },
     h(Text, { bold: true, wrap: 'truncate' }, `${option.name}  `, h(Text, { dimColor: true }, option.isin)),
-    h(Text, { dimColor: true, wrap: 'truncate' }, `P&L change per month · ${up} of ${all.length} months up`),
+    h(Text, { dimColor: true, wrap: 'truncate' }, `P&L by ${unit}${percent ? ', % of the average money you had in' : ''} · ${up} of ${all.length} ${unit}s up`),
     h(Text, null, ' '),
-    ...(months.length ? [] : [h(Text, { key: 'none' }, 'Not enough history yet.')]),
-    ...months.map(({ month, change }) => {
-      const i = all.findIndex((m) => m.month === month);
-      const color = change < 0 ? 'red' : 'green';
+    ...(shown.length ? [] : [h(Text, { key: 'none' }, 'Not enough history yet.')]),
+    ...shown.map(({ period, value, label }, i) => {
+      const bar = bars[first + i]!;
+      const color = value < 0 ? 'red' : 'green';
       return h(
         Text,
-        { key: month, wrap: 'truncate' },
-        `${month}  `,
-        h(Text, { color }, amounts[i]!.padStart(amountWidth)),
+        { key: period, wrap: 'truncate' },
+        `${period}  `,
+        h(Text, { color }, label.padStart(labelWidth)),
         '  ',
-        h(Text, { color }, bars[i]!.left),
+        h(Text, { color }, bar.left),
         h(Text, { dimColor: true }, '│'),
-        h(Text, { color }, bars[i]!.right),
+        h(Text, { color }, bar.right),
       );
     }),
-    h(Hints, { keys: `${maxSkipped ? '←→ older/newer · ' : ''}↑↓ fund · r reload · esc menu · q quit` }),
+    h(Hints, {
+      keys: `${maxSkipped ? '←→ older/newer · ' : ''}↑↓ fund · m ${yearly ? 'months' : 'years'} · u €/% · esc menu · q quit`,
+    }),
   );
 }
 

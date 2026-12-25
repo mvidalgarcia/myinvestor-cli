@@ -7,7 +7,7 @@ See how the P&L of your [MyInvestor](https://myinvestor.es) funds evolves over t
 <sub>The funds in the demo are real; every amount is invented.</sub>
 
 - **P&L chart**: in € or %, for all your funds or a single one, from one month to the full history.
-- **Monthly P&L**: how much each month added or took away.
+- **P&L by period**: a bar for what each month or year added or took away, in € or %.
 - **Funds**: position, P&L and trend of each fund, since the beginning or in a given year or month.
 - **If you sold today**: what would be left after tax, and its average per month since you started. It only does the
   maths: the app cannot sell.
@@ -55,7 +55,7 @@ the SMS code there. The window closes by itself once the session is ready.
 | Everywhere | `r` reload · `l` log in · `esc` menu · `q` quit |
 | Menu | `↑` `↓` move · `enter` open |
 | P&L chart | `←` `→` move along the curve · `↑` `↓` change fund · `1`–`6` period · `u` switch € / % |
-| Monthly P&L | `↑` `↓` change fund · `←` `→` older or newer months |
+| P&L by period | `↑` `↓` change fund · `m` switch months / years · `u` switch € / % · `←` `→` older or newer |
 | Funds | `←` `→` earlier or later period · `m` switch years / months · `↑` `↓` move · `enter` open the chart of that fund |
 
 A window at least 126 columns wide shows the whole funds table.
@@ -96,7 +96,7 @@ This removes them from your Mac but does not close the session on MyInvestor's s
 
 - **P&L** is market value minus the amount invested, as MyInvestor reports them. **P&L %** divides it by the amount
   invested, so it also drops when you add money. It is not the return of the funds.
-- **P&L of a year or month** (in Funds) is what the P&L grew during it; adding money does not count as a gain. Its %
+- **P&L of a year or month** (in Funds and P&L by period) is what the P&L grew during it; adding money does not count as a gain. Its %
   divides it by the average money you had in, counting each contribution only for the days it was there. The amounts of
   all the years add up to the total, but the percentages do not.
 - **If you sold today** estimates the Spanish savings tax (19–30 %) on the P&L of all your funds together, and splits it

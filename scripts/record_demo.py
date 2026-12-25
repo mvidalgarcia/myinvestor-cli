@@ -29,8 +29,8 @@ STEPS = [
     # P&L chart
     ('enter', 2.6), *[('left', .09)] * 22, ('', 1.2), ('u', 1.8), ('3', 1.8), ('5', 2.0), ('u', 1.2),
     ('down', 1.8), ('down', 1.8), ('esc', 1.0),
-    # Monthly P&L
-    ('down', .6), ('enter', 2.8), ('esc', .8),
+    # P&L by period: months, then years, then years in %
+    ('down', .6), ('enter', 2.8), ('m', 2.2), ('u', 2.8), ('esc', .8),
     # Funds: since the beginning, by year and by month
     ('down', .4), ('down', .6), ('enter', 2.8), ('left', 2.2), ('left', 2.8), ('m', 2.2), ('left', 1.4), ('m', 1.0),
     ('right', .7), ('right', 1.2), ('down', .35), ('down', .35), ('down', .7), ('enter', 2.6), ('esc', .8),
