@@ -16,9 +16,9 @@ Read-only terminal app that shows the P&L of the user's MyInvestor funds. See [R
 6. **Write everything in English**: code, comments, interface, tests and docs.
 7. **Think twice before adding a dependency.** It would run in the process that reads the tokens. Versions are exact and
    install scripts are disabled in `.npmrc`; keep it that way.
-8. **Keep the demo recording current.** After any change to what the interface shows or to its keys, `docs/demo.gif` and
-   `docs/demo.cast` are outdated. Update `scripts/demo.ts` if needed and record them again with
-   `scripts/record_demo.py`, or remind the user to do it before finishing. Never record with a real account.
+8. **Ask before recording the demo again.** After any change to what the interface shows or to its keys, `docs/demo.gif`
+   and `docs/demo.cast` are outdated: remind the user, and run `scripts/record_demo.py` only if they say yes. Keep
+   `scripts/demo.ts` and the steps in the recorder up to date. Never record with a real account.
 9. **Use [Conventional Commits](https://www.conventionalcommits.org).** Start with a type (`feat`, `fix`, `docs`, `test`,
    `refactor`, `chore`, `ci`…) and describe the change in the imperative: `feat: add returns by period`.
 
